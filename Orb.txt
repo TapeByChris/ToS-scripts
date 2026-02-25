@@ -1,0 +1,88 @@
+# orb_07
+#----------------------
+# orb lines , cloud
+# halcyonguy
+# 23-02-26
+#----------------------
+
+def na = Double.NaN;
+def bn = BarNumber();
+
+def lastbar = !IsNaN(close[0]) and IsNaN(close[-1]);
+
+# chart time
+def chartagg = GetAggregationPeriod();
+def chartmin = (chartagg / (1000 * 60));
+
+# pick a time for ORB
+input orb_time = AggregationPeriod.FIFTEEN_MIN;
+def orbmin = (orb_time / (60 * 1000));
+
+
+# daytime (EST)
+input start = 0930;
+input end = 1600;
+def daytime = if SecondsFromTime(start) >= 0 and SecondsTillTime(end) > 0 then 1 else 0;
+def day_start = SecondsFromTime(start) == 0;
+
+input show_ORB_label = no;
+AddLabel(show_ORB_label, " ORB " + orbmin, Color.CYAN);
+
+def duration_sec = orbmin * 60;
+def seconds_passed = SecondsFromTime(start);
+
+def isorb = if seconds_passed >= 0 and seconds_passed < duration_sec then 1 else 0;
+
+def orbhi = high(period = orb_time);
+def orblo = low(period = orb_time);
+
+def perhigh = if !daytime then na else if isorb then orbhi else perhigh[1];
+def perlow = if !daytime then na else if isorb then orblo else perlow[1];
+
+
+input show_orb_level_lines = yes;
+input show_orb_dots = yes;
+input show_orb_arrows = yes;
+
+# plot dots during ORB window
+plot hidots = if show_orb_dots and isorb then perhigh else na;
+plot lodots = if show_orb_dots and isorb then perlow else na;
+hidots.SetPaintingStrategy(PaintingStrategy.POINTS);
+lodots.SetPaintingStrategy(PaintingStrategy.POINTS);
+hidots.SetDefaultColor(Color.YELLOW);
+lodots.SetDefaultColor(Color.YELLOW);
+
+# plot arrows after ORB window (ignore first bars until ORB is set)
+plot hiarrows = if show_orb_arrows and daytime and !isorb then perhigh else na;
+plot loarrows = if show_orb_arrows and daytime and !isorb then perlow else na;
+hiarrows.SetPaintingStrategy(PaintingStrategy.ARROW_DOWN);
+loarrows.SetPaintingStrategy(PaintingStrategy.ARROW_UP);
+hiarrows.SetDefaultColor(Color.YELLOW);
+loarrows.SetDefaultColor(Color.YELLOW);
+
+# plot level lines after ORB window (start once ORB is set)
+plot hiline = if show_orb_level_lines and daytime and !isorb then perhigh else na;
+plot loline = if show_orb_level_lines and daytime and !isorb then perlow else na;
+hiline.SetPaintingStrategy(PaintingStrategy.LINE);
+loline.SetPaintingStrategy(PaintingStrategy.LINE);
+hiline.SetDefaultColor(Color.YELLOW);
+loline.SetDefaultColor(Color.YELLOW);
+
+
+input show_orb_cloud = yes;
+#input CloudColorBull = {"MAGENTA", "CYAN", "PINK", "LIGHT_GRAY", "ORANGE", "RED", "GREEN", default "GRAY", "WHITE"};
+#input CloudColorBear = {"MAGENTA", "CYAN", "PINK", "LIGHT_GRAY", "ORANGE", "RED", "GREEN", default "GRAY", "WHITE"};
+def cld_hi = if !show_orb_cloud or day_start then na else perhigh;
+def cld_lo = if !show_orb_cloud or day_start then na else perlow;
+AddCloud(cld_hi, cld_lo, CreateColor(29, 129, 163), CreateColor(29, 129, 163));#color.gray
+
+#
+#Upper Label showing Price relation to the ORB Levels
+input ShowOrbStatusLabel = yes;
+input LabelLocation = Location.TOP_LEFT;
+input FontSize = FontSize.MEDIUM;
+AddLabel(ShowOrbStatusLabel, " ", Color.YELLOW, LabelLocation, FontSize);
+AddLabel(ShowOrbStatusLabel and (close > hiline), "Price Above ORB", Color.GREEN, LabelLocation, FontSize);
+AddLabel(ShowOrbStatusLabel and (close < loline), "Price Below ORB", Color.RED, LabelLocation, FontSize);
+AddLabel(ShowOrbStatusLabel and (close <= hiline and close >= loline), "Price Inside ORB", Color.YELLOW, LabelLocation, FontSize);
+AddLabel(ShowOrbStatusLabel, " ", Color.YELLOW, LabelLocation, FontSize);

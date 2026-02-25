@@ -1,0 +1,49 @@
+#
+# 30-50 EMA cloud with configurable lengths/colors and optional plots
+#
+
+input price = close;
+input emaFastLength = 34;
+input emaSlowLength = 50;
+input showEmaLines = yes;
+input showCloud = yes;
+
+input emaFastRed = 0;
+input emaFastGreen = 90;
+input emaFastBlue = 170;
+input emaSlowRed = 210;
+input emaSlowGreen = 110;
+input emaSlowBlue = 0;
+input cloudUseTrendColors = yes;
+input cloudBullRed = 0;
+input cloudBullGreen = 90;
+input cloudBullBlue = 170;
+input cloudBearRed = 210;
+input cloudBearGreen = 110;
+input cloudBearBlue = 0;
+input cloudSingleRed = 0;
+input cloudSingleGreen = 180;
+input cloudSingleBlue = 200;
+
+def emaFast = ExpAverage(price, emaFastLength);
+def emaSlow = ExpAverage(price, emaSlowLength);
+
+plot FastEma = if showEmaLines then emaFast else Double.NaN;
+plot SlowEma = if showEmaLines then emaSlow else Double.NaN;
+FastEma.SetDefaultColor(CreateColor(emaFastRed, emaFastGreen, emaFastBlue));
+SlowEma.SetDefaultColor(CreateColor(emaSlowRed, emaSlowGreen, emaSlowBlue));
+FastEma.SetLineWeight(2);
+SlowEma.SetLineWeight(2);
+
+def cloudTop = if showCloud then emaFast else Double.NaN;
+def cloudBottom = if showCloud then emaSlow else Double.NaN;
+AddCloud(
+    cloudTop,
+    cloudBottom,
+    if cloudUseTrendColors
+        then CreateColor(cloudBullRed, cloudBullGreen, cloudBullBlue)
+        else CreateColor(cloudSingleRed, cloudSingleGreen, cloudSingleBlue),
+    if cloudUseTrendColors
+        then CreateColor(cloudBearRed, cloudBearGreen, cloudBearBlue)
+        else CreateColor(cloudSingleRed, cloudSingleGreen, cloudSingleBlue)
+);

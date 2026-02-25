@@ -1,0 +1,153 @@
+# Premarket High / Low
+# Simple + reliable: track PMH/PML AND the candle that made them.
+# Lock at 9:30, plot flat lines, stop at endPlotTime, mark the PMH/PML candle.
+
+input premarketStart = 0400;
+input premarketEnd   = 0930;
+
+input showMid        = yes;
+input endPlotTime    = 1600;
+
+# ignore misprint candles (ATR spike)
+input atrLength = 14;
+input atrMultiplier = 3.0;
+
+# show bubbles on the PMH/PML candle
+input showPMCandles = yes;
+
+# show bubbles at endPlotTime
+input showEndTimeBubbles = yes;
+
+def inPM     = SecondsFromTime(premarketStart) >= 0 and SecondsTillTime(premarketEnd) > 0;
+def afterPM  = SecondsFromTime(premarketEnd) >= 0;
+
+# new day reset
+def newDay = GetYYYYMMDD() != GetYYYYMMDD()[1];
+
+# misprint logic
+def atr = Average(TrueRange(high, close, low), atrLength);
+def candleRange = high - low;
+def isMisprint = candleRange > atrMultiplier * atr;
+
+# track PMH value + the exact bar that set it
+def pmHighVal = CompoundValue(1,
+    if newDay then Double.NaN
+    else if inPM and !isMisprint and IsNaN(pmHighVal[1]) then high
+    else if inPM and !isMisprint then Max(high, pmHighVal[1])
+    else pmHighVal[1],
+    Double.NaN
+);
+
+def pmHighBar = CompoundValue(1,
+    if newDay then Double.NaN
+    else if inPM and !isMisprint and IsNaN(pmHighVal[1]) then BarNumber()
+    else if inPM and !isMisprint and high > pmHighVal[1] then BarNumber()
+    else pmHighBar[1],
+    Double.NaN
+);
+
+# track PML value + the exact bar that set it
+def pmLowVal = CompoundValue(1,
+    if newDay then Double.NaN
+    else if inPM and !isMisprint and IsNaN(pmLowVal[1]) then low
+    else if inPM and !isMisprint then Min(low, pmLowVal[1])
+    else pmLowVal[1],
+    Double.NaN
+);
+
+def pmLowBar = CompoundValue(1,
+    if newDay then Double.NaN
+    else if inPM and !isMisprint and IsNaN(pmLowVal[1]) then BarNumber()
+    else if inPM and !isMisprint and low < pmLowVal[1] then BarNumber()
+    else pmLowBar[1],
+    Double.NaN
+);
+
+# lock on the first bar at/after 9:30
+def lockBar = SecondsFromTime(premarketEnd) >= 0 and SecondsFromTime(premarketEnd)[1] < 0;
+
+def pmHighLocked = CompoundValue(1,
+    if newDay then Double.NaN
+    else if lockBar then pmHighVal[1]
+    else pmHighLocked[1],
+    Double.NaN
+);
+
+def pmLowLocked = CompoundValue(1,
+    if newDay then Double.NaN
+    else if lockBar then pmLowVal[1]
+    else pmLowLocked[1],
+    Double.NaN
+);
+
+def pmHighBarLocked = CompoundValue(1,
+    if newDay then Double.NaN
+    else if lockBar then pmHighBar[1]
+    else pmHighBarLocked[1],
+    Double.NaN
+);
+
+def pmLowBarLocked = CompoundValue(1,
+    if newDay then Double.NaN
+    else if lockBar then pmLowBar[1]
+    else pmLowBarLocked[1],
+    Double.NaN
+);
+
+def pmMidLocked =
+    if showMid and !IsNaN(pmHighLocked) and !IsNaN(pmLowLocked)
+    then (pmHighLocked + pmLowLocked) / 2
+    else Double.NaN;
+
+# plot flat lines AFTER 9:30 (once locked), stop at endPlotTime
+def beforeEnd = SecondsTillTime(endPlotTime) > 0;
+def levelsLocked = !IsNaN(pmHighLocked) and !IsNaN(pmLowLocked);
+def showLines = levelsLocked and beforeEnd;
+def showHighLine = showLines and BarNumber() >= pmHighBarLocked;
+def showLowLine = showLines and BarNumber() >= pmLowBarLocked;
+def showMidLine =
+    showMid and showLines and
+    BarNumber() >= Max(pmHighBarLocked, pmLowBarLocked);
+
+plot PreMktHigh = if showHighLine then pmHighLocked else Double.NaN;
+plot PreMktLow  = if showLowLine then pmLowLocked  else Double.NaN;
+plot PreMktMid  = if showMidLine then pmMidLocked else Double.NaN;
+
+PreMktHigh.SetPaintingStrategy(PaintingStrategy.HORIZONTAL);
+PreMktLow.SetPaintingStrategy(PaintingStrategy.HORIZONTAL);
+PreMktMid.SetPaintingStrategy(PaintingStrategy.HORIZONTAL);
+
+PreMktHigh.SetLineWeight(2);
+PreMktLow.SetLineWeight(2);
+PreMktMid.SetLineWeight(1);
+
+PreMktHigh.SetDefaultColor(Color.YELLOW);
+PreMktLow.SetDefaultColor(Color.LIGHT_GREEN);
+PreMktMid.SetDefaultColor(Color.GRAY);
+
+AddLabel(!IsNaN(pmHighLocked), "PMH " + AsText(Round(pmHighLocked, 2)), Color.YELLOW);
+AddLabel(!IsNaN(pmLowLocked), "PML " + AsText(Round(pmLowLocked, 2)), Color.LIGHT_GREEN);
+AddLabel(showMid and !IsNaN(pmMidLocked), "PM Mid " + AsText(Round(pmMidLocked, 2)), Color.GRAY);
+
+# mark the actual PMH/PML candle
+AddChartBubble(
+    showPMCandles and BarNumber() == pmHighBarLocked,
+    pmHighLocked,
+    "PMH",
+    Color.YELLOW,
+    yes
+);
+
+AddChartBubble(
+    showPMCandles and BarNumber() == pmLowBarLocked,
+    pmLowLocked,
+    "PML",
+    Color.LIGHT_GREEN,
+    no
+);
+
+# bubble at endPlotTime
+def endBar = SecondsFromTime(endPlotTime) >= 0 and SecondsFromTime(endPlotTime)[1] < 0;
+
+AddChartBubble(showEndTimeBubbles and endBar and !IsNaN(pmHighLocked), pmHighLocked, "PM High", Color.RED, yes);
+AddChartBubble(showEndTimeBubbles and endBar and !IsNaN(pmLowLocked),  pmLowLocked,  "PM Low",  Color.GREEN, no);

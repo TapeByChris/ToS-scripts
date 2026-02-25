@@ -1,0 +1,147 @@
+# EMA Clouds (clean lines, no halo, tuned for dark theme)
+declare upper;
+
+# ---------------------------
+# Inputs
+# ---------------------------
+input Show_9_21_Cloud = yes;
+input Show_34_50_Cloud = yes;
+input Show_13_15_Cloud = yes;
+
+input Cloud34_50PadTicks = 2;
+
+# Longterm Trend EMA's
+input LongtermTrendOn = yes;
+input Show_LongTerm_Trend_Bias = yes;
+input LongTermTrend_Bias_EMA = 8;
+input LongtermTrendEMA_Fast = 180;
+input LongtermTrendEMA_Slow = 200;
+
+# ---------------------------
+# Colors (balanced: not neon, still visible)
+# ---------------------------
+DefineGlobalColor("EMA9_21 Up",   CreateColor(0, 175, 90));     # brighter but controlled green
+DefineGlobalColor("EMA9_21 Down", CreateColor(220, 70, 70));    # cleaner red
+
+DefineGlobalColor("Cloud9_21 Bull", CreateColor(0, 140, 70));   # darker fill
+DefineGlobalColor("Cloud9_21 Bear", CreateColor(170, 40, 40));  # darker fill
+
+DefineGlobalColor("EMA34_50 Line Bull", CreateColor(0, 155, 210));  # cyan/teal
+DefineGlobalColor("EMA34_50 Line Bear", CreateColor(235, 150, 0));  # orange
+
+DefineGlobalColor("EMA34_50 Cloud Bull", CreateColor(0, 95, 150));  # deeper teal fill
+DefineGlobalColor("EMA34_50 Cloud Bear", CreateColor(170, 95, 0));  # deeper orange fill
+
+DefineGlobalColor("Long-term Trend Bullish", CreateColor(25, 60, 130)); # deep blue
+DefineGlobalColor("Long-term Trend Bearish", CreateColor(25, 60, 130)); # keep same blue if you want neutral
+
+# ---------------------------
+# EMA Definitions
+# ---------------------------
+def EMA9  = ExpAverage(close, 9);
+def EMA21 = ExpAverage(close, 21);
+
+def EMA13 = ExpAverage(close, 13);
+def EMA15 = ExpAverage(close, 15);
+
+def EMA34 = ExpAverage(close, 34);
+def EMA50 = ExpAverage(close, 50);
+
+# 34/50 padded cloud bounds
+def Cloud34_50Pad = TickSize() * Cloud34_50PadTicks;
+def Cloud34_50Top = Max(EMA34, EMA50) + Cloud34_50Pad;
+def Cloud34_50Bot = Min(EMA34, EMA50) - Cloud34_50Pad;
+
+# ---------------------------
+# 9 / 21 Lines (thicker, solid, readable)
+# ---------------------------
+plot EMA9Line = EMA9;
+EMA9Line.SetLineWeight(2);
+EMA9Line.SetStyle(Curve.FIRM);
+EMA9Line.AssignValueColor(if EMA9 > EMA21 then GlobalColor("EMA9_21 Up") else GlobalColor("EMA9_21 Down"));
+
+plot EMA21Line = EMA21;
+EMA21Line.SetLineWeight(2);
+EMA21Line.SetStyle(Curve.FIRM);
+EMA21Line.AssignValueColor(if EMA9 > EMA21 then GlobalColor("EMA9_21 Up") else GlobalColor("EMA9_21 Down"));
+
+# 9/21 Cloud
+AddCloud(
+    if Show_9_21_Cloud then EMA9 else Double.NaN,
+    if Show_9_21_Cloud then EMA21 else Double.NaN,
+    GlobalColor("Cloud9_21 Bull"),
+    GlobalColor("Cloud9_21 Bear")
+);
+
+# ---------------------------
+# 13 / 15 Cloud (hidden lines)
+# ---------------------------
+plot EMA13Line = EMA13;
+EMA13Line.SetLineWeight(1);
+EMA13Line.SetStyle(Curve.FIRM);
+EMA13Line.Hide();
+
+plot EMA15Line = EMA15;
+EMA15Line.SetLineWeight(1);
+EMA15Line.SetStyle(Curve.FIRM);
+EMA15Line.Hide();
+
+AddCloud(
+    if Show_13_15_Cloud then EMA13 else Double.NaN,
+    if Show_13_15_Cloud then EMA15 else Double.NaN,
+    GlobalColor("Cloud9_21 Bull"),
+    GlobalColor("Cloud9_21 Bear")
+);
+
+# ---------------------------
+# 34 / 50 Lines (slightly thinner than 9/21 so they don’t compete)
+# ---------------------------
+plot EMA34Line = EMA34;
+EMA34Line.SetLineWeight(2);
+EMA34Line.SetStyle(Curve.FIRM);
+EMA34Line.AssignValueColor(if EMA34 > EMA50 then GlobalColor("EMA34_50 Line Bull") else GlobalColor("EMA34_50 Line Bear"));
+
+plot EMA50Line = EMA50;
+EMA50Line.SetLineWeight(2);
+EMA50Line.SetStyle(Curve.FIRM);
+EMA50Line.AssignValueColor(if EMA34 > EMA50 then GlobalColor("EMA34_50 Line Bull") else GlobalColor("EMA34_50 Line Bear"));
+
+# 34/50 Cloud (padded)
+AddCloud(
+    if Show_34_50_Cloud and EMA34 > EMA50 then Cloud34_50Top else Double.NaN,
+    if Show_34_50_Cloud and EMA34 > EMA50 then Cloud34_50Bot else Double.NaN,
+    GlobalColor("EMA34_50 Cloud Bull"),
+    GlobalColor("EMA34_50 Cloud Bull")
+);
+AddCloud(
+    if Show_34_50_Cloud and EMA34 <= EMA50 then Cloud34_50Top else Double.NaN,
+    if Show_34_50_Cloud and EMA34 <= EMA50 then Cloud34_50Bot else Double.NaN,
+    GlobalColor("EMA34_50 Cloud Bear"),
+    GlobalColor("EMA34_50 Cloud Bear")
+);
+
+# ---------------------------
+# Long-term Trend (180/200 cloud)
+# ---------------------------
+def LongtermTrendEMALowValue  = ExpAverage(close, LongtermTrendEMA_Fast);
+def LongtermTrendEMAHighValue = ExpAverage(close, LongtermTrendEMA_Slow);
+
+AddCloud(
+    if LongtermTrendOn then LongtermTrendEMALowValue else Double.NaN,
+    if LongtermTrendOn then LongtermTrendEMAHighValue else Double.NaN,
+    GlobalColor("Long-term Trend Bullish"),
+    GlobalColor("Long-term Trend Bearish")
+);
+
+# Optional: show the slow long-term EMA line with bias coloring
+def Long_Term_Value      = ExpAverage(close, LongtermTrendEMA_Slow);
+def Long_Term_Bias_Value = ExpAverage(close, LongTermTrend_Bias_EMA);
+
+plot Long_Term = if LongtermTrendOn then Long_Term_Value else Double.NaN;
+Long_Term.SetLineWeight(3);
+Long_Term.SetStyle(Curve.FIRM);
+Long_Term.AssignValueColor(
+    if Show_LongTerm_Trend_Bias then
+        (if Long_Term_Bias_Value >= Long_Term_Value then Color.CYAN else Color.LIGHT_ORANGE)
+    else Color.DARK_GRAY
+);

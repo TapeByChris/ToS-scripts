@@ -1,0 +1,34 @@
+input useAveragePrice = yes;
+input manualBuyPrice = 100.0;
+input showOnlyWhenInPosition = yes;
+input percent1 = 30.0;
+input percent2 = 50.0;
+input percent3 = 100.0;
+input percent4 = 150.0;
+
+def inPosition = !IsNaN(GetAveragePrice()) and GetAveragePrice() != 0;
+def basePrice =
+    if useAveragePrice and inPosition then GetAveragePrice() else manualBuyPrice;
+
+def showPlot = if showOnlyWhenInPosition then inPosition else yes;
+
+plot Level1 = if showPlot then basePrice * (1 + percent1 / 100) else Double.NaN;
+plot Level2 = if showPlot then basePrice * (1 + percent2 / 100) else Double.NaN;
+plot Level3 = if showPlot then basePrice * (1 + percent3 / 100) else Double.NaN;
+plot Level4 = if showPlot then basePrice * (1 + percent4 / 100) else Double.NaN;
+
+Level1.SetDefaultColor(Color.GREEN);
+Level2.SetDefaultColor(Color.YELLOW);
+Level3.SetDefaultColor(Color.ORANGE);
+Level4.SetDefaultColor(Color.RED);
+
+Level1.SetStyle(Curve.FIRM);
+Level2.SetStyle(Curve.FIRM);
+Level3.SetStyle(Curve.FIRM);
+Level4.SetStyle(Curve.FIRM);
+
+AddLabel(showPlot, "Base: " + AsDollars(basePrice), Color.GRAY);
+AddLabel(showPlot, "L1 +" + percent1 + "% " + AsDollars(Level1), Color.GREEN);
+AddLabel(showPlot, "L2 +" + percent2 + "% " + AsDollars(Level2), Color.YELLOW);
+AddLabel(showPlot, "L3 +" + percent3 + "% " + AsDollars(Level3), Color.ORANGE);
+AddLabel(showPlot, "L4 +" + percent4 + "% " + AsDollars(Level4), Color.RED);
